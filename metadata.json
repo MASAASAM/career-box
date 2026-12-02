@@ -1,0 +1,6 @@
+{
+  "name": "CareerStack - ITエンジニア キャリア棚卸しツール",
+  "description": "IT系ソフトウェア開発エンジニア向けに、履歴書・職務経歴書・保有資格・保有スキルを画面別に整理し、ローカルSQLiteデータベース保存やインポート/エクスポートが行えるキャリア棚卸しワークスペース。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
