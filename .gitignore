@@ -4,5 +4,20 @@ dist/
 coverage/
 .DS_Store
 *.log
-.env*
+# Environment variables
+.env
+.env.*
 !.env.example
+
+# Local SQLite database files
+data/
+*.sqlite
+*.sqlite3
+*.sqlite.tmp
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
