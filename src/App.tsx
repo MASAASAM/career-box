@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { CertificationsScreen } from './components/CertificationsScreen';
 import { DataManagementScreen } from './components/DataManagementScreen';
+import { FloatingAiChat } from './components/FloatingAiChat';
 import { ResumeScreen } from './components/ResumeScreen';
 import { SkillsScreen } from './components/SkillsScreen';
 import { WorkHistoryScreen } from './components/WorkHistoryScreen';
@@ -502,6 +503,8 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <FloatingAiChat activeSection={activeNav} />
     </div>
   );
 }

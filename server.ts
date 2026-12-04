@@ -1,6 +1,9 @@
+import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { NavSection } from './src/types/career.ts';
+import { sanitizeChatTurns, streamCareerChat } from './server/geminiChat.ts';
 import { SqliteCareerStore } from './server/sqliteStore.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -236,6 +239,76 @@ async function startServer() {
       res.status(400).json({
         error: err instanceof Error ? err.message : 'データの初期化に失敗しました。',
       });
+    }
+  });
+
+  app.post('/api/ai/chat', async (req, res) => {
+    const validSections = new Set<NavSection>([
+      'resume',
+      'work',
+      'certifications',
+      'skills',
+      'data',
+    ]);
+    let messages;
+    try {
+      messages = sanitizeChatTurns(req.body?.messages);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : '入力内容を確認してください。',
+      });
+      return;
+    }
+
+    const includeContext = req.body?.includeContext !== false;
+    const rawSection = req.body?.activeSection;
+    const activeSection: NavSection = validSections.has(rawSection as NavSection)
+      ? (rawSection as NavSection)
+      : 'resume';
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    const writeEvent = (payload: Record<string, unknown>) => {
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      }
+    };
+
+    try {
+      const inventory = store.getInventory();
+      for await (const textChunk of streamCareerChat({
+        messages,
+        includeContext,
+        activeSection,
+        inventory,
+      })) {
+        if (res.writableEnded) break;
+        writeEvent({ type: 'chunk', text: textChunk });
+      }
+      writeEvent({ type: 'done' });
+    } catch (err) {
+      const rawMessage = err instanceof Error ? err.message : 'AIとの通信中にエラーが発生しました。';
+      let userMessage = rawMessage;
+      if (/API_KEY_INVALID|PERMISSION_DENIED|403/.test(rawMessage)) {
+        userMessage =
+          'APIキーが無効または権限が不足しています。Settings > Secrets（またはローカルの .env）の GEMINI_API_KEY をご確認ください。';
+      } else if (/RESOURCE_EXHAUSTED|429/.test(rawMessage)) {
+        userMessage =
+          'リクエスト上限に達しました。しばらく時間をおいてから再度お試しください。';
+      } else if (/503|UNAVAILABLE|high demand|overloaded/i.test(rawMessage)) {
+        userMessage =
+          '現在AIサーバーが大変混雑しています。数秒おいてから再度送信してください。';
+      } else if (rawMessage.trim().startsWith('{')) {
+        userMessage = 'AIとの通信中に一時的なエラーが発生しました。時間をおいて再度お試しください。';
+      }
+      writeEvent({ type: 'error', error: userMessage });
+    } finally {
+      if (!res.writableEnded) {
+        res.end();
+      }
     }
   });
 
