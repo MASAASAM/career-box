@@ -9,6 +9,7 @@ import {
   isLocalOnlyMode,
   resolveBindHost,
 } from './server/localAccessGuard.ts';
+import { generateCareerPdf, normalizePdfScope } from './server/pdfExporter.ts';
 import { SqliteCareerStore } from './server/sqliteStore.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -207,6 +208,21 @@ async function startServer() {
       `attachment; filename="career_inventory_${today}.sql"`,
     );
     res.send(dump);
+  });
+
+  app.get('/api/export/pdf', async (req, res) => {
+    try {
+      const scope = normalizePdfScope(req.query.scope);
+      const { buffer, filename } = await generateCareerPdf(store.getInventory(), scope);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', String(buffer.length));
+      res.send(buffer);
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'PDFの生成に失敗しました。',
+      });
+    }
   });
 
   app.post('/api/import/json', (req, res) => {

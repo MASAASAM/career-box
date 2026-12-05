@@ -189,11 +189,73 @@ export function DataManagementScreen({
         <div className="border-b border-slate-200 px-6 py-5">
           <h2 className="text-lg font-semibold text-slate-900">エクスポート（ローカル書き出し）</h2>
           <p className="mt-1 text-sm text-slate-500">
-            用途に合わせてSQLiteバイナリ・SQLダンプ・JSONバックアップ・Markdownドキュメント・CSV形式でダウンロードできます。
+            用途に合わせてA4 PDF・SQLiteバイナリ・SQLダンプ・JSONバックアップ・Markdownドキュメント・CSV形式でダウンロードできます。
           </p>
         </div>
 
         <div className="divide-y divide-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+            <div className="max-w-xl">
+              <div className="text-sm font-medium text-slate-900">
+                A4 PDF ドキュメント（.pdf）
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                日本語フォント埋め込み・自動折り返し・ページ跨ぎ見出し再表示に対応。すべての項目が見切れず綺麗に収まるA4 PDFを生成します。
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/pdf?scope=all',
+                    `career_inventory_${today}.pdf`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800"
+              >
+                <Download className="h-3.5 w-3.5" />
+                総合 PDF（すべて）
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/pdf?scope=resume',
+                    `resume_${today}.pdf`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                履歴書 PDF
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/pdf?scope=work',
+                    `work_history_${today}.pdf`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                職務経歴書 PDF
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/pdf?scope=certs_skills',
+                    `certifications_skills_${today}.pdf`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                資格・スキル PDF
+              </button>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
             <div>
               <div className="text-sm font-medium text-slate-900">
@@ -211,7 +273,7 @@ export function DataManagementScreen({
                   `career_inventory_${today}.sqlite`,
                 )
               }
-              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Database className="h-3.5 w-3.5" />
               .sqlite をダウンロード

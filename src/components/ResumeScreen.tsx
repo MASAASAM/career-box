@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Download,
   ExternalLink,
   Plus,
   Printer,
@@ -18,6 +19,7 @@ interface ResumeScreenProps {
   entries: ResumeEntry[];
   saving: boolean;
   onSaveResume: (profile: ResumeProfile, entries: ResumeEntry[]) => Promise<void>;
+  onExportPdf: (scope: 'resume') => Promise<void>;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
 
@@ -28,6 +30,7 @@ export function ResumeScreen({
   entries,
   saving,
   onSaveResume,
+  onExportPdf,
   onRegisterPrimaryAction,
 }: ResumeScreenProps) {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
@@ -52,11 +55,21 @@ export function ResumeScreen({
     setIsDirty(false);
   };
 
+  const handleDownloadResumePdf = async () => {
+    if (isDirty) {
+      await handleSave();
+    }
+    await onExportPdf('resume');
+  };
+
   useEffect(() => {
     if (mode === 'preview') {
       onRegisterPrimaryAction({
-        label: '印刷 / PDF保存',
-        onClick: () => window.print(),
+        label: '履歴書PDFを出力',
+        onClick: () => {
+          void handleDownloadResumePdf();
+        },
+        disabled: saving,
       });
     } else {
       onRegisterPrimaryAction({
@@ -170,10 +183,19 @@ export function ResumeScreen({
           </button>
         </div>
 
-        <div className="flex items-center gap-4 text-xs text-slate-500">
+        <div className="flex items-center gap-3 text-xs text-slate-500">
           <span>
             {isDirty ? '未保存の変更があります' : 'SQLiteに同期済み'}
           </span>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleDownloadResumePdf()}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            PDF出力
+          </button>
           {mode === 'edit' && isDirty && (
             <button
               type="button"

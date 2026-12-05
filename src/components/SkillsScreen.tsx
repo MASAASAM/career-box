@@ -14,6 +14,7 @@ interface SkillsScreenProps {
   saving: boolean;
   onSaveSkill: (skill: Partial<Skill>) => Promise<void>;
   onDeleteSkill: (id: string) => Promise<void>;
+  onExportPdf: (scope: 'certs_skills') => Promise<void>;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
 
@@ -43,6 +44,7 @@ export function SkillsScreen({
   saving,
   onSaveSkill,
   onDeleteSkill,
+  onExportPdf,
   onRegisterPrimaryAction,
 }: SkillsScreenProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | SkillCategory>('all');
@@ -188,6 +190,15 @@ export function SkillsScreen({
           >
             <Download className="h-3.5 w-3.5" />
             CSV出力
+          </button>
+          <button
+            type="button"
+            onClick={() => void onExportPdf('certs_skills')}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            PDF出力
           </button>
         </div>
       </div>

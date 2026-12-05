@@ -219,6 +219,21 @@ export default function App() {
     );
   };
 
+  const handleExportPdf = async (scope: 'all' | 'resume' | 'work' | 'certs_skills') => {
+    setSaving(true);
+    try {
+      const filename = await careerApi.downloadPdf(scope);
+      notify('success', `${filename} をPDF出力しました。`);
+    } catch (err) {
+      notify(
+        'error',
+        err instanceof Error ? err.message : 'PDF出力中にエラーが発生しました。',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const currentNavItem = NAV_ITEMS.find((n) => n.id === activeNav) ?? NAV_ITEMS[0];
 
   const getCountForNav = (id: NavSection): number | null => {
@@ -455,6 +470,7 @@ export default function App() {
                   entries={inventory.resumeEntries}
                   saving={saving}
                   onSaveResume={handleSaveResume}
+                  onExportPdf={handleExportPdf}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
               )}
@@ -466,6 +482,7 @@ export default function App() {
                   onSaveSummary={handleSaveWorkSummary}
                   onSaveProject={handleSaveProject}
                   onDeleteProject={handleDeleteProject}
+                  onExportPdf={handleExportPdf}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
               )}
@@ -475,6 +492,7 @@ export default function App() {
                   saving={saving}
                   onSaveCertification={handleSaveCertification}
                   onDeleteCertification={handleDeleteCertification}
+                  onExportPdf={handleExportPdf}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
               )}
@@ -484,6 +502,7 @@ export default function App() {
                   saving={saving}
                   onSaveSkill={handleSaveSkill}
                   onDeleteSkill={handleDeleteSkill}
+                  onExportPdf={handleExportPdf}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
               )}

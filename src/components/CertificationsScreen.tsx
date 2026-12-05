@@ -18,6 +18,7 @@ interface CertificationsScreenProps {
   saving: boolean;
   onSaveCertification: (cert: Partial<Certification>) => Promise<void>;
   onDeleteCertification: (id: string) => Promise<void>;
+  onExportPdf: (scope: 'certs_skills') => Promise<void>;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
 
@@ -47,6 +48,7 @@ export function CertificationsScreen({
   saving,
   onSaveCertification,
   onDeleteCertification,
+  onExportPdf,
   onRegisterPrimaryAction,
 }: CertificationsScreenProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | CertificationCategory>('all');
@@ -181,6 +183,15 @@ export function CertificationsScreen({
           >
             <Download className="h-3.5 w-3.5" />
             CSV出力
+          </button>
+          <button
+            type="button"
+            onClick={() => void onExportPdf('certs_skills')}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            PDF出力
           </button>
         </div>
       </div>

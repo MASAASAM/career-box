@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Save, Search, Trash2, X } from 'lucide-react';
+import { Download, Pencil, Plus, Save, Search, Trash2, X } from 'lucide-react';
 import {
   ALL_PROJECT_PHASES,
   type ProjectPhase,
@@ -15,6 +15,7 @@ interface WorkHistoryScreenProps {
   onSaveSummary: (summary: WorkSummary) => Promise<void>;
   onSaveProject: (project: Partial<WorkProject>) => Promise<void>;
   onDeleteProject: (id: string) => Promise<void>;
+  onExportPdf: (scope: 'work') => Promise<void>;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
 
@@ -41,6 +42,7 @@ export function WorkHistoryScreen({
   onSaveSummary,
   onSaveProject,
   onDeleteProject,
+  onExportPdf,
   onRegisterPrimaryAction,
 }: WorkHistoryScreenProps) {
   const [subTab, setSubTab] = useState<'projects' | 'summary'>('projects');
@@ -172,33 +174,52 @@ export function WorkHistoryScreen({
           </button>
         </div>
 
-        {subTab === 'projects' && (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="案件名・企業・技術で検索"
-                className="w-60 rounded-md border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-              />
-            </div>
-            <select
-              value={phaseFilter}
-              onChange={(e) => setPhaseFilter(e.target.value)}
-              aria-label="担当工程で絞り込み"
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 focus:border-blue-600 focus:outline-none"
-            >
-              <option value="all">すべての工程</option>
-              {ALL_PROJECT_PHASES.map((phase) => (
-                <option key={phase} value={phase}>
-                  {phase}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {subTab === 'projects' && (
+            <>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="案件名・企業・技術で検索"
+                  className="w-60 rounded-md border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                />
+              </div>
+              <select
+                value={phaseFilter}
+                onChange={(e) => setPhaseFilter(e.target.value)}
+                aria-label="担当工程で絞り込み"
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 focus:border-blue-600 focus:outline-none"
+              >
+                <option value="all">すべての工程</option>
+                {ALL_PROJECT_PHASES.map((phase) => (
+                  <option key={phase} value={phase}>
+                    {phase}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              void (async () => {
+                if (summaryDirty) {
+                  await onSaveSummary(draftSummary);
+                  setSummaryDirty(false);
+                }
+                await onExportPdf('work');
+              })();
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            PDF出力
+          </button>
+        </div>
       </div>
 
       {subTab === 'projects' ? (
