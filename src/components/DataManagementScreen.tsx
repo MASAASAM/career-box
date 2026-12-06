@@ -1,6 +1,23 @@
-import React, { useEffect, useState } from 'react';
-import { Database, Download, FileCode2, FileJson, FileText, RotateCcw, Trash2, Upload } from 'lucide-react';
-import type { CareerInventory, SqliteMeta } from '../types/career';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Archive,
+  Database,
+  Download,
+  FileCode2,
+  FileJson,
+  FileText,
+  History,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { careerApi } from '../services/careerApi';
+import type {
+  CareerInventory,
+  SqliteBackupEntry,
+  SqliteBackupReason,
+  SqliteMeta,
+} from '../types/career';
 import {
   buildCareerMarkdown,
   buildCertificationsCsv,
@@ -17,9 +34,18 @@ interface DataManagementScreenProps {
   onImportJson: (data: unknown, mode: 'replace' | 'merge') => Promise<void>;
   onImportSqlite: (file: File) => Promise<void>;
   onReset: (mode: 'empty' | 'sample') => Promise<void>;
+  onRestoreBackup: (id: string) => Promise<SqliteBackupEntry[] | null>;
+  onMetaChange: (meta: SqliteMeta) => void;
   onNotify: (type: 'success' | 'error', text: string) => void;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
+
+const BACKUP_REASON_LABELS: Record<SqliteBackupReason, string> = {
+  manual: '手動保存',
+  auto_before_restore: '復元前自動',
+  auto_before_import: 'インポート前自動',
+  auto_before_reset: '初期化前自動',
+};
 
 export function DataManagementScreen({
   inventory,
@@ -28,11 +54,88 @@ export function DataManagementScreen({
   onImportJson,
   onImportSqlite,
   onReset,
+  onRestoreBackup,
+  onMetaChange,
   onNotify,
   onRegisterPrimaryAction,
 }: DataManagementScreenProps) {
   const [jsonMode, setJsonMode] = useState<'replace' | 'merge'>('replace');
   const [confirmResetMode, setConfirmResetMode] = useState<'empty' | 'sample' | null>(null);
+
+  // Sandboxed backup history state
+  const [backups, setBackups] = useState<SqliteBackupEntry[]>([]);
+  const [backupDir, setBackupDir] = useState<string>(meta.backupDir || './data/backups/');
+  const [backupsLoading, setBackupsLoading] = useState(true);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupNote, setBackupNote] = useState('');
+  const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
+  const [confirmDeleteBackupId, setConfirmDeleteBackupId] = useState<string | null>(null);
+
+  const loadBackups = useCallback(async () => {
+    setBackupsLoading(true);
+    try {
+      const res = await careerApi.fetchBackups();
+      setBackups(res.backups);
+      setBackupDir(res.backupDir);
+    } catch (err) {
+      onNotify(
+        'error',
+        err instanceof Error ? err.message : 'バックアップ履歴の取得に失敗しました。',
+      );
+    } finally {
+      setBackupsLoading(false);
+    }
+  }, [onNotify]);
+
+  useEffect(() => {
+    void loadBackups();
+  }, [loadBackups, meta.backupCount, meta.lastModifiedAt]);
+
+  const handleCreateBackup = useCallback(
+    async (noteText?: string) => {
+      setBackupBusy(true);
+      try {
+        const res = await careerApi.createBackup(noteText ?? backupNote);
+        setBackups(res.backups);
+        setBackupDir(res.backupDir);
+        onMetaChange(res.meta);
+        if (noteText === undefined) {
+          setBackupNote('');
+        }
+        onNotify(
+          'success',
+          `サンドボックス（${res.backup.relativePath}）にバックアップを保存しました。`,
+        );
+      } catch (err) {
+        onNotify(
+          'error',
+          err instanceof Error ? err.message : 'バックアップの作成に失敗しました。',
+        );
+      } finally {
+        setBackupBusy(false);
+      }
+    },
+    [backupNote, onMetaChange, onNotify],
+  );
+
+  const handleDeleteBackup = async (id: string) => {
+    setBackupBusy(true);
+    try {
+      const res = await careerApi.deleteBackup(id);
+      setBackups(res.backups);
+      setBackupDir(res.backupDir);
+      onMetaChange(res.meta);
+      setConfirmDeleteBackupId(null);
+      onNotify('success', '選択したバックアップ履歴を削除しました。');
+    } catch (err) {
+      onNotify(
+        'error',
+        err instanceof Error ? err.message : 'バックアップの削除に失敗しました。',
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
 
   const downloadFromEndpoint = async (endpoint: string, fallbackName: string) => {
     try {
@@ -54,15 +157,15 @@ export function DataManagementScreen({
   };
 
   useEffect(() => {
-    const today = new Date().toISOString().slice(0, 10);
     onRegisterPrimaryAction({
-      label: 'SQLiteを書き出す',
+      label: backupBusy ? '保存中...' : 'バックアップを作成',
+      disabled: saving || backupBusy,
       onClick: () => {
-        void downloadFromEndpoint('/api/export/sqlite', `career_inventory_${today}.sqlite`);
+        void handleCreateBackup();
       },
     });
     return () => onRegisterPrimaryAction(null);
-  }, []);
+  }, [backupBusy, saving, handleCreateBackup, onRegisterPrimaryAction]);
 
   const handleExportMarkdown = () => {
     const md = buildCareerMarkdown(inventory);
@@ -184,7 +287,218 @@ export function DataManagementScreen({
         </div>
       </section>
 
-      {/* Section 2: Export */}
+      {/* Section 2: Sandboxed SQLite Backup History */}
+      <section className="rounded-lg border border-slate-200 bg-white">
+        <div className="border-b border-slate-200 px-6 py-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-2xl">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-blue-700 shrink-0" />
+                <h2 className="text-lg font-semibold text-slate-900">
+                  SQLite バックアップ履歴（アプリ内サンドボックス保存）
+                </h2>
+              </div>
+              <p className="mt-1 text-sm text-slate-500">
+                Downloads などの汎用フォルダではなく、アプリ専用の保存領域（
+                <span className="font-mono text-xs text-slate-700">{backupDir}</span>
+                ）にスナップショットを世代管理します。インポート・復元・初期化の前にも自動で保護バックアップを作成します。
+              </p>
+            </div>
+            <div className="font-mono text-xs tabular-nums text-slate-500 whitespace-nowrap shrink-0">
+              保存済み {backups.length} 世代 · 合計{' '}
+              {formatBytes(backups.reduce((sum, item) => sum + item.fileSizeBytes, 0))}
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleCreateBackup();
+            }}
+            className="mt-4 flex flex-wrap items-center gap-2.5"
+          >
+            <input
+              type="text"
+              value={backupNote}
+              onChange={(e) => setBackupNote(e.target.value)}
+              maxLength={120}
+              placeholder="メモ（任意）例：資格34件登録後・職務経歴書提出前"
+              className="min-w-64 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+            />
+            <button
+              type="submit"
+              disabled={saving || backupBusy}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-45"
+            >
+              <Archive className="h-3.5 w-3.5" />
+              {backupBusy ? 'バックアップ作成中...' : 'サンドボックスに保存'}
+            </button>
+          </form>
+        </div>
+
+        {backupsLoading ? (
+          <div className="px-6 py-8 text-sm text-slate-500">バックアップ履歴を読み込み中...</div>
+        ) : backups.length === 0 ? (
+          <div className="px-6 py-10 text-center">
+            <p className="text-sm font-medium text-slate-700">
+              まだサンドボックス内にバックアップ履歴がありません
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              上の「サンドボックスに保存」ボタンから、現在のSQLiteデータベースのスナップショットを安全に保管できます。
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
+                  <th className="w-40 px-5 py-2.5">作成日時</th>
+                  <th className="px-4 py-2.5">種別・メモ / ファイル名</th>
+                  <th className="w-60 px-4 py-2.5">収録件数</th>
+                  <th className="w-24 px-4 py-2.5 text-right">サイズ</th>
+                  <th className="w-48 px-5 py-2.5 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {backups.map((item) => (
+                  <tr key={item.id} className="align-top hover:bg-slate-50/70">
+                    <td className="px-5 py-3 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
+                      {formatDateTimeJa(item.createdAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span
+                          className={
+                            item.reason === 'manual'
+                              ? 'font-semibold text-blue-700'
+                              : 'font-medium text-slate-500'
+                          }
+                        >
+                          {BACKUP_REASON_LABELS[item.reason]}
+                        </span>
+                        {item.note && (
+                          <>
+                            <span className="text-slate-300" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="text-slate-900 font-medium">{item.note}</span>
+                          </>
+                        )}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[11px] text-slate-400">
+                        {item.relativePath}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                      経歴 {item.counts.resumeEntries} · 案件 {item.counts.workProjects} · 資格{' '}
+                      {item.counts.certifications} · スキル {item.counts.skills}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
+                      {formatBytes(item.fileSizeBytes)}
+                    </td>
+                    <td className="px-5 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        {confirmRestoreId === item.id ? (
+                          <div className="inline-flex items-center gap-1.5 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs">
+                            <button
+                              type="button"
+                              disabled={saving || backupBusy}
+                              onClick={() => {
+                                void (async () => {
+                                  const updated = await onRestoreBackup(item.id);
+                                  if (updated) {
+                                    setBackups(updated);
+                                  }
+                                  setConfirmRestoreId(null);
+                                })();
+                              }}
+                              className="font-semibold text-blue-800 hover:underline"
+                            >
+                              復元確定
+                            </button>
+                            <span className="text-blue-300">/</span>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRestoreId(null)}
+                              className="text-slate-600 hover:underline"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={saving || backupBusy}
+                            onClick={() => {
+                              setConfirmDeleteBackupId(null);
+                              setConfirmRestoreId(item.id);
+                            }}
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            復元
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void downloadFromEndpoint(
+                              `/api/backups/${encodeURIComponent(item.id)}/download`,
+                              item.fileName,
+                            )
+                          }
+                          aria-label={`${item.fileName}をダウンロード`}
+                          title="コピーをダウンロード"
+                          className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </button>
+
+                        {confirmDeleteBackupId === item.id ? (
+                          <div className="inline-flex items-center gap-1 text-xs">
+                            <button
+                              type="button"
+                              disabled={backupBusy}
+                              onClick={() => void handleDeleteBackup(item.id)}
+                              className="font-semibold text-red-700 hover:underline"
+                            >
+                              削除
+                            </button>
+                            <span className="text-slate-300">/</span>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteBackupId(null)}
+                              className="text-slate-500 hover:underline"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={backupBusy}
+                            onClick={() => {
+                              setConfirmRestoreId(null);
+                              setConfirmDeleteBackupId(item.id);
+                            }}
+                            aria-label={`${item.fileName}を削除`}
+                            className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Section 3: Export */}
       <section className="rounded-lg border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-6 py-5">
           <h2 className="text-lg font-semibold text-slate-900">エクスポート（ローカル書き出し）</h2>
@@ -259,10 +573,10 @@ export function DataManagementScreen({
           <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
             <div>
               <div className="text-sm font-medium text-slate-900">
-                SQLite データベースファイル（.sqlite）
+                SQLite データベースファイル（.sqlite・外部移行用ダウンロード）
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                完全なSQLite 3形式バイナリ。ローカルバックアップや他環境への移行、外部SQLiteクライアントでの閲覧に最適です。
+                他PCへの移行や外部SQLiteクライアントでの閲覧用にバイナリを書き出します。日常のバックアップは誤削除防止のため上の「アプリ内サンドボックス保存」をご利用ください。
               </p>
             </div>
             <button

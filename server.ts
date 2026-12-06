@@ -334,6 +334,82 @@ async function startServer() {
     }
   });
 
+  app.get('/api/backups', (_req, res) => {
+    try {
+      res.json({
+        backupDir: './data/backups/',
+        backups: store.listBackups(),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'バックアップ履歴の取得に失敗しました。',
+      });
+    }
+  });
+
+  app.post('/api/backups', (req, res) => {
+    try {
+      const note = typeof req.body?.note === 'string' ? req.body.note : '';
+      const backup = store.createBackup({ reason: 'manual', note });
+      res.json({
+        backup,
+        backupDir: './data/backups/',
+        backups: store.listBackups(),
+        meta: store.getMeta(),
+      });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'バックアップの作成に失敗しました。',
+      });
+    }
+  });
+
+  app.post('/api/backups/:id/restore', (req, res) => {
+    try {
+      const { restored, safetyBackup } = store.restoreBackup(req.params.id);
+      res.json({
+        data: store.getInventory(),
+        meta: store.getMeta(),
+        restored,
+        safetyBackup,
+        backupDir: './data/backups/',
+        backups: store.listBackups(),
+      });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'バックアップからの復元に失敗しました。',
+      });
+    }
+  });
+
+  app.get('/api/backups/:id/download', (req, res) => {
+    try {
+      const { entry, buffer } = store.getBackupFile(req.params.id);
+      res.setHeader('Content-Type', 'application/x-sqlite3');
+      res.setHeader('Content-Disposition', `attachment; filename="${entry.fileName}"`);
+      res.send(buffer);
+    } catch (err) {
+      res.status(404).json({
+        error: err instanceof Error ? err.message : 'バックアップファイルの取得に失敗しました。',
+      });
+    }
+  });
+
+  app.delete('/api/backups/:id', (req, res) => {
+    try {
+      store.deleteBackup(req.params.id);
+      res.json({
+        backupDir: './data/backups/',
+        backups: store.listBackups(),
+        meta: store.getMeta(),
+      });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'バックアップ履歴の削除に失敗しました。',
+      });
+    }
+  });
+
   app.post('/api/ai/chat', async (req, res) => {
     const validSections = new Set<NavSection>([
       'resume',

@@ -1,9 +1,12 @@
 import type {
+  BackupListResponse,
   Certification,
   InventoryResponse,
   ResumeEntry,
   ResumeProfile,
   Skill,
+  SqliteBackupEntry,
+  SqliteMeta,
   WorkProject,
   WorkSummary,
 } from '../types/career';
@@ -171,6 +174,45 @@ export const careerApi = {
     return requestJson<InventoryResponse>('/api/reset', {
       method: 'POST',
       body: JSON.stringify({ mode }),
+    });
+  },
+
+  fetchBackups(): Promise<BackupListResponse> {
+    return requestJson<BackupListResponse>('/api/backups');
+  },
+
+  createBackup(note: string): Promise<{
+    backup: SqliteBackupEntry;
+    backupDir: string;
+    backups: SqliteBackupEntry[];
+    meta: SqliteMeta;
+  }> {
+    return requestJson('/api/backups', {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    });
+  },
+
+  restoreBackup(id: string): Promise<
+    InventoryResponse & {
+      restored: SqliteBackupEntry;
+      safetyBackup: SqliteBackupEntry;
+      backupDir: string;
+      backups: SqliteBackupEntry[];
+    }
+  > {
+    return requestJson(`/api/backups/${encodeURIComponent(id)}/restore`, {
+      method: 'POST',
+    });
+  },
+
+  deleteBackup(id: string): Promise<{
+    backupDir: string;
+    backups: SqliteBackupEntry[];
+    meta: SqliteMeta;
+  }> {
+    return requestJson(`/api/backups/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
     });
   },
 

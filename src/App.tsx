@@ -22,6 +22,7 @@ import type {
   ResumeEntry,
   ResumeProfile,
   Skill,
+  SqliteBackupEntry,
   SqliteMeta,
   WorkProject,
   WorkSummary,
@@ -235,9 +236,31 @@ export default function App() {
     await runMutation(
       () => careerApi.reset(mode),
       mode === 'sample'
-        ? 'サンプルデータをSQLiteに復元しました。'
-        : 'すべてのデータをクリアしました。',
+        ? 'サンプルデータをSQLiteに復元しました（変更前の状態はバックアップ履歴に自動保存済み）。'
+        : 'すべてのデータをクリアしました（変更前の状態はバックアップ履歴に自動保存済み）。',
     );
+  };
+
+  const handleRestoreBackup = async (id: string): Promise<SqliteBackupEntry[] | null> => {
+    setSaving(true);
+    try {
+      const res = await careerApi.restoreBackup(id);
+      setInventory(res.data);
+      setMeta(res.meta);
+      notify(
+        'success',
+        `バックアップ（${res.restored.note || res.restored.fileName}）から復元しました。復元前の状態も自動保存しています。`,
+      );
+      return res.backups;
+    } catch (err) {
+      notify(
+        'error',
+        err instanceof Error ? err.message : 'バックアップからの復元に失敗しました。',
+      );
+      return null;
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleExportPdf = async (scope: 'all' | 'resume' | 'work' | 'certs_skills') => {
@@ -538,6 +561,8 @@ export default function App() {
                   onImportJson={handleImportJson}
                   onImportSqlite={handleImportSqlite}
                   onReset={handleReset}
+                  onRestoreBackup={handleRestoreBackup}
+                  onMetaChange={setMeta}
                   onNotify={notify}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />

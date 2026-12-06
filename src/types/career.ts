@@ -149,11 +149,37 @@ export interface SqliteTableStat {
   rowCount: number;
 }
 
+export type SqliteBackupReason =
+  | 'manual'
+  | 'auto_before_restore'
+  | 'auto_before_import'
+  | 'auto_before_reset';
+
+export interface SqliteBackupCounts {
+  resumeEntries: number;
+  workProjects: number;
+  certifications: number;
+  skills: number;
+}
+
+export interface SqliteBackupEntry {
+  id: string;
+  fileName: string;
+  relativePath: string;
+  createdAt: string;
+  reason: SqliteBackupReason;
+  note: string;
+  fileSizeBytes: number;
+  counts: SqliteBackupCounts;
+}
+
 export interface SqliteMeta {
   filePath: string;
   fileSizeBytes: number;
   lastModifiedAt: string;
   sqliteVersion: string;
+  backupDir: string;
+  backupCount: number;
   tables: SqliteTableStat[];
 }
 
@@ -161,3 +187,9 @@ export interface InventoryResponse {
   data: CareerInventory;
   meta: SqliteMeta;
 }
+
+export interface BackupListResponse {
+  backupDir: string;
+  backups: SqliteBackupEntry[];
+}
+
