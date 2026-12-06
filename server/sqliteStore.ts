@@ -1260,6 +1260,19 @@ export class SqliteCareerStore {
     return nextOrder;
   }
 
+  private recordExists(
+    table: 'work_projects' | 'certifications' | 'skills',
+    id: string,
+  ): boolean {
+    const stmt = this.db.prepare(`SELECT 1 FROM ${table} WHERE id = ? LIMIT 1`);
+    try {
+      stmt.bind([id]);
+      return stmt.step();
+    } finally {
+      stmt.free();
+    }
+  }
+
   private reorderTable(
     table: 'work_projects' | 'certifications' | 'skills',
     rawOrderedIds: unknown,
@@ -1272,7 +1285,7 @@ export class SqliteCareerStore {
       new Set(
         rawOrderedIds
           .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-          .slice(0, 500)
+          .slice(0, 2000)
           .map((id) => sanitizeId(id)),
       ),
     );
@@ -1321,13 +1334,23 @@ export class SqliteCareerStore {
     this.reorderTable('skills', orderedIds);
   }
 
-  upsertWorkProject(input: Partial<WorkProject>): WorkProject {
+  upsertWorkProject(
+    input: Partial<WorkProject>,
+    options?: { requireExisting?: boolean },
+  ): WorkProject {
     const id = sanitizeId(input.id);
+    if (options?.requireExisting && !this.recordExists('work_projects', id)) {
+      throw new Error('更新対象のプロジェクトが見つかりません。');
+    }
+    const projectName = asString(input.projectName, 200).trim();
+    if (!projectName) {
+      throw new Error('プロジェクト名は必須です。');
+    }
     const sortOrder = this.resolveSortOrder('work_projects', id, input.sortOrder);
     const clean: WorkProject = {
       id,
       companyName: asString(input.companyName, 200),
-      projectName: asString(input.projectName, 200),
+      projectName,
       startYm: sanitizeYearMonth(input.startYm),
       endYm: input.isOngoing ? '' : sanitizeYearMonth(input.endYm),
       isOngoing: Boolean(input.isOngoing),
@@ -1383,8 +1406,18 @@ export class SqliteCareerStore {
     this.persistToDisk();
   }
 
-  upsertCertification(input: Partial<Certification>): Certification {
+  upsertCertification(
+    input: Partial<Certification>,
+    options?: { requireExisting?: boolean },
+  ): Certification {
     const id = sanitizeId(input.id);
+    if (options?.requireExisting && !this.recordExists('certifications', id)) {
+      throw new Error('更新対象の保有資格が見つかりません。');
+    }
+    const name = asString(input.name, 200).trim();
+    if (!name) {
+      throw new Error('資格名は必須です。');
+    }
     const sortOrder = this.resolveSortOrder('certifications', id, input.sortOrder);
     const cat = VALID_CERT_CATEGORIES.has(input.category as CertificationCategory)
       ? (input.category as CertificationCategory)
@@ -1392,7 +1425,7 @@ export class SqliteCareerStore {
 
     const clean: Certification = {
       id,
-      name: asString(input.name, 200),
+      name,
       category: cat,
       issuer: asString(input.issuer, 200),
       acquiredYm: sanitizeYearMonth(input.acquiredYm),
@@ -1436,8 +1469,18 @@ export class SqliteCareerStore {
     this.persistToDisk();
   }
 
-  upsertSkill(input: Partial<Skill>): Skill {
+  upsertSkill(
+    input: Partial<Skill>,
+    options?: { requireExisting?: boolean },
+  ): Skill {
     const id = sanitizeId(input.id);
+    if (options?.requireExisting && !this.recordExists('skills', id)) {
+      throw new Error('更新対象の保有スキルが見つかりません。');
+    }
+    const name = asString(input.name, 160).trim();
+    if (!name) {
+      throw new Error('スキル名は必須です。');
+    }
     const sortOrder = this.resolveSortOrder('skills', id, input.sortOrder);
     const cat = VALID_SKILL_CATEGORIES.has(input.category as SkillCategory)
       ? (input.category as SkillCategory)
@@ -1445,7 +1488,7 @@ export class SqliteCareerStore {
 
     const clean: Skill = {
       id,
-      name: asString(input.name, 160),
+      name,
       category: cat,
       years: sanitizeYears(input.years),
       level: sanitizeLevel(input.level),

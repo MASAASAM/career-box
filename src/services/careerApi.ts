@@ -78,7 +78,7 @@ export const careerApi = {
   },
 
   reorderWorkProjects(orderedIds: string[]): Promise<InventoryResponse> {
-    return requestJson<InventoryResponse>('/api/work/projects/reorder', {
+    return requestJson<InventoryResponse>('/api/reorder/work-projects', {
       method: 'PUT',
       body: JSON.stringify({ orderedIds }),
     });
@@ -104,7 +104,7 @@ export const careerApi = {
   },
 
   reorderCertifications(orderedIds: string[]): Promise<InventoryResponse> {
-    return requestJson<InventoryResponse>('/api/certifications/reorder', {
+    return requestJson<InventoryResponse>('/api/reorder/certifications', {
       method: 'PUT',
       body: JSON.stringify({ orderedIds }),
     });
@@ -130,7 +130,7 @@ export const careerApi = {
   },
 
   reorderSkills(orderedIds: string[]): Promise<InventoryResponse> {
-    return requestJson<InventoryResponse>('/api/skills/reorder', {
+    return requestJson<InventoryResponse>('/api/reorder/skills', {
       method: 'PUT',
       body: JSON.stringify({ orderedIds }),
     });
