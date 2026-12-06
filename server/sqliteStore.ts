@@ -1229,9 +1229,101 @@ export class SqliteCareerStore {
     this.persistToDisk();
   }
 
+  private resolveSortOrder(
+    table: 'work_projects' | 'certifications' | 'skills',
+    id: string,
+    providedSortOrder: unknown,
+  ): number {
+    if (
+      providedSortOrder !== undefined &&
+      providedSortOrder !== null &&
+      providedSortOrder !== '' &&
+      Number.isFinite(Number(providedSortOrder))
+    ) {
+      return Math.max(0, Math.floor(Number(providedSortOrder)));
+    }
+
+    const existingStmt = this.db.prepare(`SELECT sort_order FROM ${table} WHERE id = ? LIMIT 1`);
+    try {
+      existingStmt.bind([id]);
+      if (existingStmt.step()) {
+        const row = existingStmt.get();
+        return Number(row[0] ?? 0);
+      }
+    } finally {
+      existingStmt.free();
+    }
+
+    const nextOrder = this.queryScalarNumber(
+      `SELECT COALESCE(MAX(sort_order), -1) + 1 FROM ${table}`,
+    );
+    return nextOrder;
+  }
+
+  private reorderTable(
+    table: 'work_projects' | 'certifications' | 'skills',
+    rawOrderedIds: unknown,
+  ): void {
+    if (!Array.isArray(rawOrderedIds)) {
+      throw new Error('並び順IDリストの形式が正しくありません。');
+    }
+
+    const requestedIds = Array.from(
+      new Set(
+        rawOrderedIds
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .slice(0, 500)
+          .map((id) => sanitizeId(id)),
+      ),
+    );
+
+    const existingIds: string[] = [];
+    const listStmt = this.db.prepare(`SELECT id FROM ${table} ORDER BY sort_order ASC`);
+    try {
+      while (listStmt.step()) {
+        const row = listStmt.get();
+        if (typeof row[0] === 'string') {
+          existingIds.push(row[0]);
+        }
+      }
+    } finally {
+      listStmt.free();
+    }
+
+    const existingSet = new Set(existingIds);
+    const validRequested = requestedIds.filter((id) => existingSet.has(id));
+    const requestedSet = new Set(validRequested);
+    const remaining = existingIds.filter((id) => !requestedSet.has(id));
+    const finalOrder = [...validRequested, ...remaining];
+
+    this.db.run('BEGIN TRANSACTION');
+    try {
+      for (let i = 0; i < finalOrder.length; i++) {
+        this.db.run(`UPDATE ${table} SET sort_order = ? WHERE id = ?`, [i, finalOrder[i]]);
+      }
+      this.db.run('COMMIT');
+    } catch (err) {
+      this.db.run('ROLLBACK');
+      throw err;
+    }
+    this.persistToDisk();
+  }
+
+  reorderWorkProjects(orderedIds: unknown): void {
+    this.reorderTable('work_projects', orderedIds);
+  }
+
+  reorderCertifications(orderedIds: unknown): void {
+    this.reorderTable('certifications', orderedIds);
+  }
+
+  reorderSkills(orderedIds: unknown): void {
+    this.reorderTable('skills', orderedIds);
+  }
+
   upsertWorkProject(input: Partial<WorkProject>): WorkProject {
     const id = sanitizeId(input.id);
-    const existingCount = this.queryScalarNumber('SELECT COUNT(*) FROM work_projects');
+    const sortOrder = this.resolveSortOrder('work_projects', id, input.sortOrder);
     const clean: WorkProject = {
       id,
       companyName: asString(input.companyName, 200),
@@ -1245,9 +1337,7 @@ export class SqliteCareerStore {
       techStack: parseJsonStringArray(input.techStack),
       overview: asString(input.overview, 6000),
       achievements: asString(input.achievements, 6000),
-      sortOrder: Number.isFinite(Number(input.sortOrder))
-        ? Number(input.sortOrder)
-        : existingCount,
+      sortOrder,
     };
 
     this.db.run(
@@ -1295,7 +1385,7 @@ export class SqliteCareerStore {
 
   upsertCertification(input: Partial<Certification>): Certification {
     const id = sanitizeId(input.id);
-    const existingCount = this.queryScalarNumber('SELECT COUNT(*) FROM certifications');
+    const sortOrder = this.resolveSortOrder('certifications', id, input.sortOrder);
     const cat = VALID_CERT_CATEGORIES.has(input.category as CertificationCategory)
       ? (input.category as CertificationCategory)
       : 'other';
@@ -1309,9 +1399,7 @@ export class SqliteCareerStore {
       expiresYm: sanitizeYearMonth(input.expiresYm),
       credentialId: asString(input.credentialId, 120),
       notes: asString(input.notes, 2000),
-      sortOrder: Number.isFinite(Number(input.sortOrder))
-        ? Number(input.sortOrder)
-        : existingCount,
+      sortOrder,
     };
 
     this.db.run(
@@ -1350,7 +1438,7 @@ export class SqliteCareerStore {
 
   upsertSkill(input: Partial<Skill>): Skill {
     const id = sanitizeId(input.id);
-    const existingCount = this.queryScalarNumber('SELECT COUNT(*) FROM skills');
+    const sortOrder = this.resolveSortOrder('skills', id, input.sortOrder);
     const cat = VALID_SKILL_CATEGORIES.has(input.category as SkillCategory)
       ? (input.category as SkillCategory)
       : 'language';
@@ -1363,9 +1451,7 @@ export class SqliteCareerStore {
       level: sanitizeLevel(input.level),
       lastUsedYear: asString(input.lastUsedYear, 20),
       notes: asString(input.notes, 2000),
-      sortOrder: Number.isFinite(Number(input.sortOrder))
-        ? Number(input.sortOrder)
-        : existingCount,
+      sortOrder,
     };
 
     this.db.run(

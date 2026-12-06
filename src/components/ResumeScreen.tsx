@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Download,
   ExternalLink,
+  GripVertical,
   Plus,
   Printer,
   Save,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { ResumeEntry, ResumeEntryType, ResumeProfile } from '../types/career';
 import { formatYm, isSafeHttpUrl } from '../utils/formatters';
+import { reorderIdsByDrop } from '../utils/reorder';
 
 interface ResumeScreenProps {
   profile: ResumeProfile;
@@ -43,6 +46,11 @@ export function ResumeScreen({
   const [newEntryType, setNewEntryType] = useState<ResumeEntryType>('career');
   const [newYearMonth, setNewYearMonth] = useState('');
   const [newDescription, setNewDescription] = useState('');
+
+  // Drag-and-drop state (armed via grip handle so text inputs stay selectable)
+  const [dragArmedId, setDragArmedId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   useEffect(() => {
     setDraftProfile(profile);
@@ -148,6 +156,43 @@ export function ResumeScreen({
     const [moved] = copy.splice(index, 1);
     copy.splice(target, 0, moved);
     setDraftEntries(copy.map((item, idx) => ({ ...item, sortOrder: idx })));
+    setIsDirty(true);
+  };
+
+  const handleDropEntry = (targetId: string) => {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      setDragArmedId(null);
+      return;
+    }
+    const allIds = draftEntries.map((row) => row.id);
+    const nextIds = reorderIdsByDrop(allIds, draggedId, targetId);
+    if (nextIds) {
+      const entryMap = new Map(draftEntries.map((row) => [row.id, row]));
+      const reordered = nextIds
+        .map((id) => entryMap.get(id))
+        .filter((row): row is ResumeEntry => Boolean(row))
+        .map((row, idx) => ({ ...row, sortOrder: idx }));
+      setDraftEntries(reordered);
+      setIsDirty(true);
+    }
+    setDraggedId(null);
+    setDragOverId(null);
+    setDragArmedId(null);
+  };
+
+  const handleSortEntriesChronologically = () => {
+    const sorted = [...draftEntries].sort((a, b) => {
+      if (a.entryType !== b.entryType) {
+        return a.entryType === 'education' ? -1 : 1;
+      }
+      const ymA = a.yearMonth || '9999-99';
+      const ymB = b.yearMonth || '9999-99';
+      if (ymA !== ymB) return ymA.localeCompare(ymB);
+      return a.sortOrder - b.sortOrder;
+    });
+    setDraftEntries(sorted.map((item, idx) => ({ ...item, sortOrder: idx })));
     setIsDirty(true);
   };
 
@@ -391,16 +436,28 @@ export function ResumeScreen({
 
           {/* Section 2: Education & Career Timeline */}
           <section className="border-t border-slate-200 p-6 lg:p-8">
-            <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">学歴・職歴</h2>
                 <p className="text-sm text-slate-500">
-                  履歴書の年表欄に記載する学歴・入退社履歴を時系列で管理します。
+                  履歴書の年表欄に記載する学歴・入退社履歴を管理します。ドラッグまたは ↑↓ で自由に並び替えられます。
                 </p>
               </div>
-              <span className="font-mono text-xs tabular-nums text-slate-500">
-                全 {draftEntries.length} 件（学歴 {educationEntries.length} · 職歴 {careerEntries.length}）
-              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-mono text-xs tabular-nums text-slate-500">
+                  全 {draftEntries.length} 件（学歴 {educationEntries.length} · 職歴 {careerEntries.length}）
+                </span>
+                {draftEntries.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleSortEntriesChronologically}
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
+                    年月順（古い順）に整列
+                  </button>
+                )}
+              </div>
             </div>
 
             {draftEntries.length === 0 ? (
@@ -415,6 +472,7 @@ export function ResumeScreen({
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
+                      <th className="w-16 px-2.5 py-2.5">順序</th>
                       <th className="w-28 px-3 py-2.5">区分</th>
                       <th className="w-36 px-3 py-2.5">年月</th>
                       <th className="px-3 py-2.5">内容（学校名・企業名・異動など）</th>
@@ -422,77 +480,124 @@ export function ResumeScreen({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {draftEntries.map((entry, idx) => (
-                      <tr key={entry.id} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-2">
-                          <select
-                            value={entry.entryType}
-                            onChange={(e) =>
-                              handleUpdateEntry(entry.id, {
-                                entryType: e.target.value as ResumeEntryType,
-                              })
-                            }
-                            aria-label="区分"
-                            className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:border-blue-600 focus:outline-none"
+                    {draftEntries.map((entry, idx) => {
+                      const isDragging = draggedId === entry.id;
+                      const isDropTarget = dragOverId === entry.id && draggedId !== entry.id;
+                      return (
+                        <tr
+                          key={entry.id}
+                          draggable={dragArmedId === entry.id}
+                          onDragStart={(e) => {
+                            setDraggedId(entry.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', entry.id);
+                          }}
+                          onDragOver={(e) => {
+                            if (!draggedId || draggedId === entry.id) return;
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (dragOverId !== entry.id) setDragOverId(entry.id);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            handleDropEntry(entry.id);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedId(null);
+                            setDragOverId(null);
+                            setDragArmedId(null);
+                          }}
+                          className={`transition-colors ${
+                            isDragging
+                              ? 'opacity-45 bg-slate-50'
+                              : isDropTarget
+                                ? 'bg-blue-50/70 ring-1 ring-inset ring-blue-300'
+                                : 'hover:bg-slate-50/70'
+                          }`}
+                        >
+                          <td
+                            onMouseDown={() => setDragArmedId(entry.id)}
+                            onMouseUp={() => setDragArmedId(null)}
+                            className="px-2.5 py-2 whitespace-nowrap select-none cursor-grab active:cursor-grabbing"
+                            title="ドラッグして並び替え"
                           >
-                            <option value="education">学歴</option>
-                            <option value="career">職歴</option>
-                          </select>
-                        </td>
-                        <td className="px-3 py-2">
-                          <input
-                            type="month"
-                            value={entry.yearMonth}
-                            onChange={(e) =>
-                              handleUpdateEntry(entry.id, { yearMonth: e.target.value })
-                            }
-                            aria-label="年月"
-                            className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-800 focus:border-blue-600 focus:outline-none"
-                          />
-                        </td>
-                        <td className="px-3 py-2">
-                          <input
-                            type="text"
-                            value={entry.description}
-                            onChange={(e) =>
-                              handleUpdateEntry(entry.id, { description: e.target.value })
-                            }
-                            aria-label="内容"
-                            className="w-full rounded border border-transparent bg-transparent px-2 py-1 text-sm text-slate-900 hover:border-slate-200 focus:border-blue-600 focus:bg-white focus:outline-none"
-                          />
-                        </td>
-                        <td className="px-3 py-2 text-right">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleMoveEntry(idx, -1)}
-                              disabled={idx === 0}
-                              aria-label="上へ移動"
-                              className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
+                            <div className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-600">
+                              <GripVertical className="h-3.5 w-3.5 shrink-0" />
+                              <span className="font-mono text-xs tabular-nums">
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2">
+                            <select
+                              value={entry.entryType}
+                              onChange={(e) =>
+                                handleUpdateEntry(entry.id, {
+                                  entryType: e.target.value as ResumeEntryType,
+                                })
+                              }
+                              aria-label="区分"
+                              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:border-blue-600 focus:outline-none"
                             >
-                              <ArrowUp className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleMoveEntry(idx, 1)}
-                              disabled={idx === draftEntries.length - 1}
-                              aria-label="下へ移動"
-                              className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
-                            >
-                              <ArrowDown className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteEntry(entry.id)}
-                              aria-label="行を削除"
-                              className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                              <option value="education">学歴</option>
+                              <option value="career">職歴</option>
+                            </select>
+                          </td>
+                          <td className="px-3 py-2">
+                            <input
+                              type="month"
+                              value={entry.yearMonth}
+                              onChange={(e) =>
+                                handleUpdateEntry(entry.id, { yearMonth: e.target.value })
+                              }
+                              aria-label="年月"
+                              className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-800 focus:border-blue-600 focus:outline-none"
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <input
+                              type="text"
+                              value={entry.description}
+                              onChange={(e) =>
+                                handleUpdateEntry(entry.id, { description: e.target.value })
+                              }
+                              aria-label="内容"
+                              className="w-full rounded border border-transparent bg-transparent px-2 py-1 text-sm text-slate-900 hover:border-slate-200 focus:border-blue-600 focus:bg-white focus:outline-none"
+                            />
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleMoveEntry(idx, -1)}
+                                disabled={idx === 0}
+                                aria-label="上へ移動"
+                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveEntry(idx, 1)}
+                                disabled={idx === draftEntries.length - 1}
+                                aria-label="下へ移動"
+                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteEntry(entry.id)}
+                                aria-label="行を削除"
+                                className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

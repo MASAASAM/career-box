@@ -77,6 +77,13 @@ export const careerApi = {
     });
   },
 
+  reorderWorkProjects(orderedIds: string[]): Promise<InventoryResponse> {
+    return requestJson<InventoryResponse>('/api/work/projects/reorder', {
+      method: 'PUT',
+      body: JSON.stringify({ orderedIds }),
+    });
+  },
+
   saveCertification(cert: Partial<Certification>): Promise<InventoryResponse> {
     if (cert.id) {
       return requestJson<InventoryResponse>(`/api/certifications/${encodeURIComponent(cert.id)}`, {
@@ -96,6 +103,13 @@ export const careerApi = {
     });
   },
 
+  reorderCertifications(orderedIds: string[]): Promise<InventoryResponse> {
+    return requestJson<InventoryResponse>('/api/certifications/reorder', {
+      method: 'PUT',
+      body: JSON.stringify({ orderedIds }),
+    });
+  },
+
   saveSkill(skill: Partial<Skill>): Promise<InventoryResponse> {
     if (skill.id) {
       return requestJson<InventoryResponse>(`/api/skills/${encodeURIComponent(skill.id)}`, {
@@ -112,6 +126,13 @@ export const careerApi = {
   deleteSkill(id: string): Promise<InventoryResponse> {
     return requestJson<InventoryResponse>(`/api/skills/${encodeURIComponent(id)}`, {
       method: 'DELETE',
+    });
+  },
+
+  reorderSkills(orderedIds: string[]): Promise<InventoryResponse> {
+    return requestJson<InventoryResponse>('/api/skills/reorder', {
+      method: 'PUT',
+      body: JSON.stringify({ orderedIds }),
     });
   },
 

@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Download,
+  GripVertical,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   SKILL_CATEGORY_LABELS,
   SKILL_LEVEL_LABELS,
@@ -8,12 +19,14 @@ import {
   type SkillLevel,
 } from '../types/career';
 import { buildSkillsCsv, triggerBlobDownload } from '../utils/formatters';
+import { reorderIdsByDrop, reorderIdsByStep } from '../utils/reorder';
 
 interface SkillsScreenProps {
   skills: Skill[];
   saving: boolean;
   onSaveSkill: (skill: Partial<Skill>) => Promise<void>;
   onDeleteSkill: (id: string) => Promise<void>;
+  onReorderSkills: (orderedIds: string[]) => Promise<void>;
   onExportPdf: (scope: 'certs_skills') => Promise<void>;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
@@ -44,6 +57,7 @@ export function SkillsScreen({
   saving,
   onSaveSkill,
   onDeleteSkill,
+  onReorderSkills,
   onExportPdf,
   onRegisterPrimaryAction,
 }: SkillsScreenProps) {
@@ -53,6 +67,8 @@ export function SkillsScreen({
   const [modalOpen, setModalOpen] = useState(false);
   const [draft, setDraft] = useState<Partial<Skill>>(createEmptySkill());
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const openCreateModal = () => {
     setDraft(createEmptySkill());
@@ -99,6 +115,45 @@ export function SkillsScreen({
     e.preventDefault();
     await onSaveSkill(draft);
     setModalOpen(false);
+  };
+
+  const allSkillIds = useMemo(() => skills.map((s) => s.id), [skills]);
+  const visibleSkillIds = useMemo(() => filteredSkills.map((s) => s.id), [filteredSkills]);
+  const orderIndexMap = useMemo(
+    () => new Map(skills.map((s, i) => [s.id, i + 1])),
+    [skills],
+  );
+
+  const handleMoveSkill = (visibleIndex: number, delta: -1 | 1) => {
+    if (saving) return;
+    const nextIds = reorderIdsByStep(allSkillIds, visibleSkillIds, visibleIndex, delta);
+    if (nextIds) {
+      void onReorderSkills(nextIds);
+    }
+  };
+
+  const handleDropSkill = (targetId: string) => {
+    if (!saving && draggedId && draggedId !== targetId) {
+      const nextIds = reorderIdsByDrop(allSkillIds, draggedId, targetId);
+      if (nextIds) {
+        void onReorderSkills(nextIds);
+      }
+    }
+    setDraggedId(null);
+    setDragOverId(null);
+  };
+
+  const handleSortByCategoryAndYears = () => {
+    if (saving || skills.length <= 1) return;
+    const catRank = new Map(SKILL_CATEGORIES.map((c, idx) => [c.value, idx]));
+    const sorted = [...skills].sort((a, b) => {
+      const rankDiff = (catRank.get(a.category) ?? 99) - (catRank.get(b.category) ?? 99);
+      if (rankDiff !== 0) return rankDiff;
+      if (b.years !== a.years) return b.years - a.years;
+      if (b.level !== a.level) return b.level - a.level;
+      return a.sortOrder - b.sortOrder;
+    });
+    void onReorderSkills(sorted.map((s) => s.id));
   };
 
   const handleExportCsv = () => {
@@ -182,6 +237,17 @@ export function SkillsScreen({
             <option value={4}>Lv.4 以上（リード可）</option>
             <option value={5}>Lv.5 のみ（推進・策定）</option>
           </select>
+          {skills.length > 1 && (
+            <button
+              type="button"
+              onClick={handleSortByCategoryAndYears}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
+              カテゴリ・年数順
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExportCsv}
@@ -229,98 +295,163 @@ export function SkillsScreen({
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
-                  <th className="w-56 px-4 py-3">スキル名</th>
+                  <th className="w-16 px-3 py-3">順序</th>
+                  <th className="w-52 px-4 py-3">スキル名</th>
                   <th className="w-40 px-4 py-3">カテゴリ</th>
                   <th className="w-24 px-4 py-3 text-right">経験年数</th>
-                  <th className="w-56 px-4 py-3">熟練度（5段階）</th>
+                  <th className="w-52 px-4 py-3">熟練度（5段階）</th>
                   <th className="w-24 px-4 py-3">最終利用</th>
                   <th className="px-4 py-3">実務での利用範囲</th>
-                  <th className="w-24 px-4 py-3 text-right">操作</th>
+                  <th className="w-36 px-4 py-3 text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {filteredSkills.map((skill) => (
-                  <tr key={skill.id} className="align-top hover:bg-slate-50/70">
-                    <td className="px-4 py-3.5 font-medium text-slate-900">{skill.name}</td>
-                    <td className="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap">
-                      {SKILL_CATEGORY_LABELS[skill.category]}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-slate-800 whitespace-nowrap">
-                      {skill.years.toFixed(1)} 年
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1" aria-hidden="true">
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <span
-                              key={n}
-                              className={`h-1.5 w-4 rounded-xs ${
-                                n <= skill.level ? 'bg-blue-700' : 'bg-slate-200'
-                              }`}
-                            />
-                          ))}
+                {filteredSkills.map((skill, idx) => {
+                  const fullOrder = orderIndexMap.get(skill.id) ?? idx + 1;
+                  const isDragging = draggedId === skill.id;
+                  const isDropTarget = dragOverId === skill.id && draggedId !== skill.id;
+
+                  return (
+                    <tr
+                      key={skill.id}
+                      draggable={!saving}
+                      onDragStart={(e) => {
+                        setDraggedId(skill.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', skill.id);
+                      }}
+                      onDragOver={(e) => {
+                        if (!draggedId || draggedId === skill.id) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverId !== skill.id) setDragOverId(skill.id);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropSkill(skill.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedId(null);
+                        setDragOverId(null);
+                      }}
+                      className={`align-top transition-colors ${
+                        isDragging
+                          ? 'opacity-45 bg-slate-50'
+                          : isDropTarget
+                            ? 'bg-blue-50/70 ring-1 ring-inset ring-blue-300'
+                            : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <td
+                        className="px-3 py-3.5 whitespace-nowrap select-none cursor-grab active:cursor-grabbing"
+                        title="ドラッグして並び替え"
+                      >
+                        <div className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-600">
+                          <GripVertical className="h-3.5 w-3.5 shrink-0" />
+                          <span className="font-mono text-xs tabular-nums">
+                            {String(fullOrder).padStart(2, '0')}
+                          </span>
                         </div>
-                        <span className="font-mono text-xs font-semibold tabular-nums text-slate-800">
-                          Lv.{skill.level}
-                        </span>
-                      </div>
-                      <div className="mt-1 text-[11px] text-slate-500">
-                        {SKILL_LEVEL_LABELS[skill.level]}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
-                      {skill.lastUsedYear || '—'}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs leading-relaxed text-slate-600">
-                      {skill.notes || '—'}
-                    </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(skill)}
-                          aria-label={`${skill.name}を編集`}
-                          className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        {confirmDeleteId === skill.id ? (
-                          <div className="inline-flex items-center gap-1 text-xs">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void (async () => {
-                                  await onDeleteSkill(skill.id);
-                                  setConfirmDeleteId(null);
-                                })();
-                              }}
-                              className="font-semibold text-red-700 hover:underline"
-                            >
-                              削除
-                            </button>
-                            <span className="text-slate-300">/</span>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="text-slate-500 hover:underline"
-                            >
-                              取消
-                            </button>
+                      </td>
+                      <td className="px-4 py-3.5 font-medium text-slate-900">{skill.name}</td>
+                      <td className="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap">
+                        {SKILL_CATEGORY_LABELS[skill.category]}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-slate-800 whitespace-nowrap">
+                        {skill.years.toFixed(1)} 年
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1" aria-hidden="true">
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <span
+                                key={n}
+                                className={`h-1.5 w-4 rounded-xs ${
+                                  n <= skill.level ? 'bg-blue-700' : 'bg-slate-200'
+                                }`}
+                              />
+                            ))}
                           </div>
-                        ) : (
+                          <span className="font-mono text-xs font-semibold tabular-nums text-slate-800">
+                            Lv.{skill.level}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-[11px] text-slate-500">
+                          {SKILL_LEVEL_LABELS[skill.level]}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
+                        {skill.lastUsedYear || '—'}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs leading-relaxed text-slate-600">
+                        {skill.notes || '—'}
+                      </td>
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteId(skill.id)}
-                            aria-label={`${skill.name}を削除`}
-                            className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700"
+                            disabled={saving || idx === 0}
+                            onClick={() => handleMoveSkill(idx, -1)}
+                            aria-label={`${skill.name}を上へ移動`}
+                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <ArrowUp className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          <button
+                            type="button"
+                            disabled={saving || idx === filteredSkills.length - 1}
+                            onClick={() => handleMoveSkill(idx, 1)}
+                            aria-label={`${skill.name}を下へ移動`}
+                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(skill)}
+                            aria-label={`${skill.name}を編集`}
+                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          {confirmDeleteId === skill.id ? (
+                            <div className="inline-flex items-center gap-1 text-xs">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void (async () => {
+                                    await onDeleteSkill(skill.id);
+                                    setConfirmDeleteId(null);
+                                  })();
+                                }}
+                                className="font-semibold text-red-700 hover:underline"
+                              >
+                                削除
+                              </button>
+                              <span className="text-slate-300">/</span>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="text-slate-500 hover:underline"
+                              >
+                                取消
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(skill.id)}
+                              aria-label={`${skill.name}を削除`}
+                              className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

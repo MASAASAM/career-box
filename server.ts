@@ -86,6 +86,17 @@ async function startServer() {
     }
   });
 
+  app.put('/api/work/projects/reorder', (req, res) => {
+    try {
+      store.reorderWorkProjects(req.body?.orderedIds);
+      sendInventory(res);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'プロジェクトの並び替えに失敗しました。',
+      });
+    }
+  });
+
   app.put('/api/work/projects/:id', (req, res) => {
     try {
       store.upsertWorkProject({ ...(req.body ?? {}), id: req.params.id });
@@ -119,6 +130,17 @@ async function startServer() {
     }
   });
 
+  app.put('/api/certifications/reorder', (req, res) => {
+    try {
+      store.reorderCertifications(req.body?.orderedIds);
+      sendInventory(res);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : '資格情報の並び替えに失敗しました。',
+      });
+    }
+  });
+
   app.put('/api/certifications/:id', (req, res) => {
     try {
       store.upsertCertification({ ...(req.body ?? {}), id: req.params.id });
@@ -148,6 +170,17 @@ async function startServer() {
     } catch (err) {
       res.status(400).json({
         error: err instanceof Error ? err.message : 'スキル情報の保存に失敗しました。',
+      });
+    }
+  });
+
+  app.put('/api/skills/reorder', (req, res) => {
+    try {
+      store.reorderSkills(req.body?.orderedIds);
+      sendInventory(res);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'スキル情報の並び替えに失敗しました。',
       });
     }
   });

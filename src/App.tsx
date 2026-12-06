@@ -166,6 +166,13 @@ export default function App() {
     );
   };
 
+  const handleReorderProjects = async (orderedIds: string[]) => {
+    await runMutation(
+      () => careerApi.reorderWorkProjects(orderedIds),
+      'プロジェクトの並び順をSQLiteに保存しました。',
+    );
+  };
+
   const handleSaveCertification = async (cert: Partial<Certification>) => {
     await runMutation(
       () => careerApi.saveCertification(cert),
@@ -180,6 +187,13 @@ export default function App() {
     );
   };
 
+  const handleReorderCertifications = async (orderedIds: string[]) => {
+    await runMutation(
+      () => careerApi.reorderCertifications(orderedIds),
+      '保有資格の並び順をSQLiteに保存しました。',
+    );
+  };
+
   const handleSaveSkill = async (skill: Partial<Skill>) => {
     await runMutation(
       () => careerApi.saveSkill(skill),
@@ -191,6 +205,13 @@ export default function App() {
     await runMutation(
       () => careerApi.deleteSkill(id),
       '保有スキルを削除しました。',
+    );
+  };
+
+  const handleReorderSkills = async (orderedIds: string[]) => {
+    await runMutation(
+      () => careerApi.reorderSkills(orderedIds),
+      '保有スキルの並び順をSQLiteに保存しました。',
     );
   };
 
@@ -482,6 +503,7 @@ export default function App() {
                   onSaveSummary={handleSaveWorkSummary}
                   onSaveProject={handleSaveProject}
                   onDeleteProject={handleDeleteProject}
+                  onReorderProjects={handleReorderProjects}
                   onExportPdf={handleExportPdf}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
@@ -492,6 +514,7 @@ export default function App() {
                   saving={saving}
                   onSaveCertification={handleSaveCertification}
                   onDeleteCertification={handleDeleteCertification}
+                  onReorderCertifications={handleReorderCertifications}
                   onExportPdf={handleExportPdf}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
@@ -502,6 +525,7 @@ export default function App() {
                   saving={saving}
                   onSaveSkill={handleSaveSkill}
                   onDeleteSkill={handleDeleteSkill}
+                  onReorderSkills={handleReorderSkills}
                   onExportPdf={handleExportPdf}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />

@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Download,
+  GripVertical,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   CERTIFICATION_CATEGORY_LABELS,
   type Certification,
@@ -12,12 +23,14 @@ import {
   getCertificationStatus,
   triggerBlobDownload,
 } from '../utils/formatters';
+import { reorderIdsByDrop, reorderIdsByStep } from '../utils/reorder';
 
 interface CertificationsScreenProps {
   certifications: Certification[];
   saving: boolean;
   onSaveCertification: (cert: Partial<Certification>) => Promise<void>;
   onDeleteCertification: (id: string) => Promise<void>;
+  onReorderCertifications: (orderedIds: string[]) => Promise<void>;
   onExportPdf: (scope: 'certs_skills') => Promise<void>;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
@@ -48,6 +61,7 @@ export function CertificationsScreen({
   saving,
   onSaveCertification,
   onDeleteCertification,
+  onReorderCertifications,
   onExportPdf,
   onRegisterPrimaryAction,
 }: CertificationsScreenProps) {
@@ -56,6 +70,8 @@ export function CertificationsScreen({
   const [modalOpen, setModalOpen] = useState(false);
   const [draft, setDraft] = useState<Partial<Certification>>(createEmptyCert());
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const openCreateModal = () => {
     setDraft(createEmptyCert());
@@ -104,6 +120,43 @@ export function CertificationsScreen({
     e.preventDefault();
     await onSaveCertification(draft);
     setModalOpen(false);
+  };
+
+  const allCertIds = useMemo(() => certifications.map((c) => c.id), [certifications]);
+  const visibleCertIds = useMemo(() => filteredCerts.map((c) => c.id), [filteredCerts]);
+  const orderIndexMap = useMemo(
+    () => new Map(certifications.map((c, i) => [c.id, i + 1])),
+    [certifications],
+  );
+
+  const handleMoveCert = (visibleIndex: number, delta: -1 | 1) => {
+    if (saving) return;
+    const nextIds = reorderIdsByStep(allCertIds, visibleCertIds, visibleIndex, delta);
+    if (nextIds) {
+      void onReorderCertifications(nextIds);
+    }
+  };
+
+  const handleDropCert = (targetId: string) => {
+    if (!saving && draggedId && draggedId !== targetId) {
+      const nextIds = reorderIdsByDrop(allCertIds, draggedId, targetId);
+      if (nextIds) {
+        void onReorderCertifications(nextIds);
+      }
+    }
+    setDraggedId(null);
+    setDragOverId(null);
+  };
+
+  const handleSortByAcquiredYm = () => {
+    if (saving || certifications.length <= 1) return;
+    const sorted = [...certifications].sort((a, b) => {
+      const ymA = a.acquiredYm || '0000-00';
+      const ymB = b.acquiredYm || '0000-00';
+      if (ymA !== ymB) return ymB.localeCompare(ymA);
+      return a.sortOrder - b.sortOrder;
+    });
+    void onReorderCertifications(sorted.map((c) => c.id));
   };
 
   const handleExportCsv = () => {
@@ -164,7 +217,7 @@ export function CertificationsScreen({
           ))}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -175,6 +228,17 @@ export function CertificationsScreen({
               className="w-56 rounded-md border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>
+          {certifications.length > 1 && (
+            <button
+              type="button"
+              onClick={handleSortByAcquiredYm}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
+              取得年月順
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExportCsv}
@@ -222,16 +286,17 @@ export function CertificationsScreen({
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
+                  <th className="w-16 px-3 py-3">順序</th>
                   <th className="px-4 py-3">資格名・発行機関</th>
                   <th className="w-32 px-4 py-3">カテゴリ</th>
                   <th className="w-28 px-4 py-3">取得年月</th>
                   <th className="w-36 px-4 py-3">有効期限・状態</th>
                   <th className="w-36 px-4 py-3">認定番号</th>
-                  <th className="w-28 px-4 py-3 text-right">操作</th>
+                  <th className="w-36 px-4 py-3 text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {filteredCerts.map((cert) => {
+                {filteredCerts.map((cert, idx) => {
                   const status = getCertificationStatus(cert.expiresYm);
                   const statusColor =
                     status === 'expired'
@@ -239,9 +304,52 @@ export function CertificationsScreen({
                       : status === 'expiring-soon'
                         ? 'text-amber-700 font-medium'
                         : 'text-emerald-700';
+                  const fullOrder = orderIndexMap.get(cert.id) ?? idx + 1;
+                  const isDragging = draggedId === cert.id;
+                  const isDropTarget = dragOverId === cert.id && draggedId !== cert.id;
 
                   return (
-                    <tr key={cert.id} className="align-top hover:bg-slate-50/70">
+                    <tr
+                      key={cert.id}
+                      draggable={!saving}
+                      onDragStart={(e) => {
+                        setDraggedId(cert.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', cert.id);
+                      }}
+                      onDragOver={(e) => {
+                        if (!draggedId || draggedId === cert.id) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverId !== cert.id) setDragOverId(cert.id);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropCert(cert.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedId(null);
+                        setDragOverId(null);
+                      }}
+                      className={`align-top transition-colors ${
+                        isDragging
+                          ? 'opacity-45 bg-slate-50'
+                          : isDropTarget
+                            ? 'bg-blue-50/70 ring-1 ring-inset ring-blue-300'
+                            : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <td
+                        className="px-3 py-3.5 whitespace-nowrap select-none cursor-grab active:cursor-grabbing"
+                        title="ドラッグして並び替え"
+                      >
+                        <div className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-600">
+                          <GripVertical className="h-3.5 w-3.5 shrink-0" />
+                          <span className="font-mono text-xs tabular-nums">
+                            {String(fullOrder).padStart(2, '0')}
+                          </span>
+                        </div>
+                      </td>
                       <td className="px-4 py-3.5">
                         <div className="font-medium text-slate-900">{cert.name}</div>
                         <div className="mt-0.5 text-xs text-slate-500">
@@ -271,7 +379,25 @@ export function CertificationsScreen({
                         {cert.credentialId || '—'}
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={saving || idx === 0}
+                            onClick={() => handleMoveCert(idx, -1)}
+                            aria-label={`${cert.name}を上へ移動`}
+                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={saving || idx === filteredCerts.length - 1}
+                            onClick={() => handleMoveCert(idx, 1)}
+                            aria-label={`${cert.name}を下へ移動`}
+                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(cert)}
