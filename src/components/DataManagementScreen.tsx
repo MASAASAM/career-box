@@ -5,6 +5,7 @@ import {
   Download,
   FileCode2,
   FileJson,
+  FileSpreadsheet,
   FileText,
   History,
   RotateCcw,
@@ -503,7 +504,7 @@ export function DataManagementScreen({
         <div className="border-b border-slate-200 px-6 py-5">
           <h2 className="text-lg font-semibold text-slate-900">エクスポート（ローカル書き出し）</h2>
           <p className="mt-1 text-sm text-slate-500">
-            用途に合わせてA4 PDF・SQLiteバイナリ・SQLダンプ・JSONバックアップ・Markdownドキュメント・CSV形式でダウンロードできます。
+            用途に合わせてA4 PDF・Microsoft Word（.docx）・Microsoft Excel（.xlsx）・SQLiteバイナリ・SQLダンプ・JSONバックアップ・Markdown・CSV形式でダウンロードできます。
           </p>
         </div>
 
@@ -566,6 +567,130 @@ export function DataManagementScreen({
                 className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 資格・スキル PDF
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+            <div className="max-w-xl">
+              <div className="text-sm font-medium text-slate-900">
+                Microsoft Word ドキュメント（.docx）
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                提出先に合わせて文言や体裁を直接編集できるA4 Word形式で書き出します。表ヘッダーのページ跨ぎ繰り返しや証明写真の埋め込みにも対応しています。
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/docx?scope=all',
+                    `career_inventory_${today}.docx`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-medium text-blue-800 hover:bg-blue-100"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                総合 Word（すべて）
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/docx?scope=resume',
+                    `resume_${today}.docx`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                履歴書 Word
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/docx?scope=work',
+                    `work_history_${today}.docx`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                職務経歴書 Word
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/docx?scope=certs_skills',
+                    `certifications_skills_${today}.docx`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                資格・スキル Word
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+            <div className="max-w-xl">
+              <div className="text-sm font-medium text-slate-900">
+                Microsoft Excel ブック（.xlsx）
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                履歴書・職務経歴書・保有資格・保有スキルをシート分けしたExcelブックを出力します。経験年数・熟練度の数値書式やA4印刷設定・見出し行固定にも対応しています。
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/xlsx?scope=all',
+                    `career_inventory_${today}.xlsx`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                総合 Excel（すべて）
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/xlsx?scope=resume',
+                    `resume_${today}.xlsx`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                履歴書 Excel
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/xlsx?scope=work',
+                    `work_history_${today}.xlsx`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                職務経歴書 Excel
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadFromEndpoint(
+                    '/api/export/xlsx?scope=certs_skills',
+                    `certifications_skills_${today}.xlsx`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                資格・スキル Excel
               </button>
             </div>
           </div>

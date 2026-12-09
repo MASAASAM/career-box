@@ -32,6 +32,8 @@ interface CertificationsScreenProps {
   onDeleteCertification: (id: string) => Promise<void>;
   onReorderCertifications: (orderedIds: string[]) => Promise<void>;
   onExportPdf: (scope: 'certs_skills') => Promise<void>;
+  onExportWord: (scope: 'certs_skills') => Promise<void>;
+  onExportExcel: (scope: 'certs_skills') => Promise<void>;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
 
@@ -63,6 +65,8 @@ export function CertificationsScreen({
   onDeleteCertification,
   onReorderCertifications,
   onExportPdf,
+  onExportWord,
+  onExportExcel,
   onRegisterPrimaryAction,
 }: CertificationsScreenProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | CertificationCategory>('all');
@@ -256,6 +260,24 @@ export function CertificationsScreen({
           >
             <Download className="h-3.5 w-3.5" />
             PDF出力
+          </button>
+          <button
+            type="button"
+            onClick={() => void onExportWord('certs_skills')}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Word
+          </button>
+          <button
+            type="button"
+            onClick={() => void onExportExcel('certs_skills')}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Excel
           </button>
         </div>
       </div>

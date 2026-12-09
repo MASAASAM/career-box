@@ -30,6 +30,8 @@ interface WorkHistoryScreenProps {
   onDeleteProject: (id: string) => Promise<void>;
   onReorderProjects: (orderedIds: string[]) => Promise<void>;
   onExportPdf: (scope: 'work') => Promise<void>;
+  onExportWord: (scope: 'work') => Promise<void>;
+  onExportExcel: (scope: 'work') => Promise<void>;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
 
@@ -58,6 +60,8 @@ export function WorkHistoryScreen({
   onDeleteProject,
   onReorderProjects,
   onExportPdf,
+  onExportWord,
+  onExportExcel,
   onRegisterPrimaryAction,
 }: WorkHistoryScreenProps) {
   const [subTab, setSubTab] = useState<'projects' | 'summary'>('projects');
@@ -277,6 +281,40 @@ export function WorkHistoryScreen({
           >
             <Download className="h-3.5 w-3.5" />
             PDF出力
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              void (async () => {
+                if (summaryDirty) {
+                  await onSaveSummary(draftSummary);
+                  setSummaryDirty(false);
+                }
+                await onExportWord('work');
+              })();
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Word
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              void (async () => {
+                if (summaryDirty) {
+                  await onSaveSummary(draftSummary);
+                  setSummaryDirty(false);
+                }
+                await onExportExcel('work');
+              })();
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Excel
           </button>
         </div>
       </div>

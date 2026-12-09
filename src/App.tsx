@@ -278,6 +278,36 @@ export default function App() {
     }
   };
 
+  const handleExportWord = async (scope: 'all' | 'resume' | 'work' | 'certs_skills') => {
+    setSaving(true);
+    try {
+      const filename = await careerApi.downloadWord(scope);
+      notify('success', `${filename} をWord出力しました。`);
+    } catch (err) {
+      notify(
+        'error',
+        err instanceof Error ? err.message : 'Word出力中にエラーが発生しました。',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleExportExcel = async (scope: 'all' | 'resume' | 'work' | 'certs_skills') => {
+    setSaving(true);
+    try {
+      const filename = await careerApi.downloadExcel(scope);
+      notify('success', `${filename} をExcel出力しました。`);
+    } catch (err) {
+      notify(
+        'error',
+        err instanceof Error ? err.message : 'Excel出力中にエラーが発生しました。',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const currentNavItem = NAV_ITEMS.find((n) => n.id === activeNav) ?? NAV_ITEMS[0];
 
   const getCountForNav = (id: NavSection): number | null => {
@@ -515,6 +545,8 @@ export default function App() {
                   saving={saving}
                   onSaveResume={handleSaveResume}
                   onExportPdf={handleExportPdf}
+                  onExportWord={handleExportWord}
+                  onExportExcel={handleExportExcel}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
               )}
@@ -528,6 +560,8 @@ export default function App() {
                   onDeleteProject={handleDeleteProject}
                   onReorderProjects={handleReorderProjects}
                   onExportPdf={handleExportPdf}
+                  onExportWord={handleExportWord}
+                  onExportExcel={handleExportExcel}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
               )}
@@ -539,6 +573,8 @@ export default function App() {
                   onDeleteCertification={handleDeleteCertification}
                   onReorderCertifications={handleReorderCertifications}
                   onExportPdf={handleExportPdf}
+                  onExportWord={handleExportWord}
+                  onExportExcel={handleExportExcel}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
               )}
@@ -550,6 +586,8 @@ export default function App() {
                   onDeleteSkill={handleDeleteSkill}
                   onReorderSkills={handleReorderSkills}
                   onExportPdf={handleExportPdf}
+                  onExportWord={handleExportWord}
+                  onExportExcel={handleExportExcel}
                   onRegisterPrimaryAction={setPrimaryAction}
                 />
               )}

@@ -23,6 +23,8 @@ interface ResumeScreenProps {
   saving: boolean;
   onSaveResume: (profile: ResumeProfile, entries: ResumeEntry[]) => Promise<void>;
   onExportPdf: (scope: 'resume') => Promise<void>;
+  onExportWord: (scope: 'resume') => Promise<void>;
+  onExportExcel: (scope: 'resume') => Promise<void>;
   onRegisterPrimaryAction: (action: { label: string; onClick: () => void; disabled?: boolean } | null) => void;
 }
 
@@ -34,6 +36,8 @@ export function ResumeScreen({
   saving,
   onSaveResume,
   onExportPdf,
+  onExportWord,
+  onExportExcel,
   onRegisterPrimaryAction,
 }: ResumeScreenProps) {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
@@ -63,11 +67,15 @@ export function ResumeScreen({
     setIsDirty(false);
   };
 
-  const handleDownloadResumePdf = async () => {
+  const handleDownloadResumeExport = async (exporter: (scope: 'resume') => Promise<void>) => {
     if (isDirty) {
       await handleSave();
     }
-    await onExportPdf('resume');
+    await exporter('resume');
+  };
+
+  const handleDownloadResumePdf = async () => {
+    await handleDownloadResumeExport(onExportPdf);
   };
 
   useEffect(() => {
@@ -228,8 +236,8 @@ export function ResumeScreen({
           </button>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-slate-500">
-          <span>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span className="mr-1">
             {isDirty ? '未保存の変更があります' : 'SQLiteに同期済み'}
           </span>
           <button
@@ -240,6 +248,24 @@ export function ResumeScreen({
           >
             <Download className="h-3.5 w-3.5" />
             PDF出力
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleDownloadResumeExport(onExportWord)}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Word
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleDownloadResumeExport(onExportExcel)}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Excel
           </button>
           {mode === 'edit' && isDirty && (
             <button

@@ -217,33 +217,65 @@ export const careerApi = {
   },
 
   async downloadPdf(scope: 'all' | 'resume' | 'work' | 'certs_skills' = 'all'): Promise<string> {
-    const res = await fetch(`/api/export/pdf?scope=${encodeURIComponent(scope)}`);
-    if (!res.ok) {
-      let message = `PDF出力に失敗しました（HTTP ${res.status}）`;
-      try {
-        const body = await res.json();
-        if (body && typeof body.error === 'string') {
-          message = body.error;
-        }
-      } catch {
-        // fallback status message
-      }
-      throw new Error(message);
-    }
-    const blob = await res.blob();
-    const cd = res.headers.get('Content-Disposition');
-    const match = cd?.match(/filename="([^"]+)"/);
-    const today = new Date().toISOString().slice(0, 10);
-    const filename = match ? match[1] : `career_inventory_${today}.pdf`;
+    return downloadExportFile(
+      `/api/export/pdf?scope=${encodeURIComponent(scope)}`,
+      'career_inventory',
+      'pdf',
+      'PDF出力',
+    );
+  },
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    return filename;
+  async downloadWord(scope: 'all' | 'resume' | 'work' | 'certs_skills' = 'all'): Promise<string> {
+    return downloadExportFile(
+      `/api/export/docx?scope=${encodeURIComponent(scope)}`,
+      'career_inventory',
+      'docx',
+      'Word出力',
+    );
+  },
+
+  async downloadExcel(scope: 'all' | 'resume' | 'work' | 'certs_skills' = 'all'): Promise<string> {
+    return downloadExportFile(
+      `/api/export/xlsx?scope=${encodeURIComponent(scope)}`,
+      'career_inventory',
+      'xlsx',
+      'Excel出力',
+    );
   },
 };
+
+async function downloadExportFile(
+  endpoint: string,
+  fallbackPrefix: string,
+  ext: string,
+  errorLabel: string,
+): Promise<string> {
+  const res = await fetch(endpoint);
+  if (!res.ok) {
+    let message = `${errorLabel}に失敗しました（HTTP ${res.status}）`;
+    try {
+      const body = await res.json();
+      if (body && typeof body.error === 'string') {
+        message = body.error;
+      }
+    } catch {
+      // fallback status message
+    }
+    throw new Error(message);
+  }
+  const blob = await res.blob();
+  const cd = res.headers.get('Content-Disposition');
+  const match = cd?.match(/filename="([^"]+)"/);
+  const today = new Date().toISOString().slice(0, 10);
+  const filename = match ? match[1] : `${fallbackPrefix}_${today}.${ext}`;
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  return filename;
+}

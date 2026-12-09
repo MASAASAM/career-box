@@ -9,8 +9,10 @@ import {
   isLocalOnlyMode,
   resolveBindHost,
 } from './server/localAccessGuard.ts';
+import { generateCareerExcel } from './server/excelExporter.ts';
 import { generateCareerPdf, normalizePdfScope } from './server/pdfExporter.ts';
 import { SqliteCareerStore } from './server/sqliteStore.ts';
+import { generateCareerWord } from './server/wordExporter.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
@@ -286,6 +288,42 @@ async function startServer() {
     } catch (err) {
       res.status(500).json({
         error: err instanceof Error ? err.message : 'PDFの生成に失敗しました。',
+      });
+    }
+  });
+
+  app.get('/api/export/docx', async (req, res) => {
+    try {
+      const scope = normalizePdfScope(req.query.scope);
+      const { buffer, filename } = await generateCareerWord(store.getInventory(), scope);
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      );
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', String(buffer.length));
+      res.send(buffer);
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Wordファイルの生成に失敗しました。',
+      });
+    }
+  });
+
+  app.get('/api/export/xlsx', async (req, res) => {
+    try {
+      const scope = normalizePdfScope(req.query.scope);
+      const { buffer, filename } = await generateCareerExcel(store.getInventory(), scope);
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', String(buffer.length));
+      res.send(buffer);
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Excelファイルの生成に失敗しました。',
       });
     }
   });
